@@ -8,4 +8,5 @@
 - Separated database runtime grants from Flyway, added queue gauges, authentication rate limiting and pull-request verification. Final clean-build checks and handoff pending.
 - Final integration run passed 10/10 with migrations V1–V3 in 4.007 s. Fresh clone succeeded after replacing the host init bind mount with a database image. On port 8190 startup, Playwright on Edge, metrics, HTTP contract and role tests passed. Primary Compose deployment on port 8187 returned 96 orders and two exceptions.
 - Completed README, architecture decisions, diagrams, operations runbook, API guide, interview walkthrough, résumé bullets and reproducible measurements. See docs/verification.md for limitations and observed failures.
-- Remaining external gate: verify private GitHub remote and branch. Hosted workflow, production capacity, real integrations, HA and restore drills are unverified.
+- Created the private Harshad2321/enterprise-order-management-system repository and verified origin/main matched local commit a6ae29b after the first push. Hosted workflow, production capacity, real integrations, HA and restore drills are unverified.
+

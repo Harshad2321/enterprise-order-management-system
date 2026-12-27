@@ -1,7 +1,7 @@
 name: meridian-oms
 services:
   db:
-    image: postgres:17-alpine
+    build: ./db
     environment:
       POSTGRES_PASSWORD: ${MIGRATION_PASSWORD:?set MIGRATION_PASSWORD}
       DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
@@ -9,7 +9,6 @@ services:
       POSTGRES_DB: oms
     volumes:
       - records:/var/lib/postgresql/data
-      - ./db/init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U oms -d oms"]
       interval: 3s

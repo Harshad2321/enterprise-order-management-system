@@ -1,0 +1,41 @@
+name: Verify order lifecycle
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      PORT: 8188
+      DEMO: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Generate ephemeral credentials
+        run: |
+          for name in MIGRATION_PASSWORD DB_PASSWORD ADMIN_PASSWORD; do
+            value=$(openssl rand -hex 20)
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+      - run: docker compose -f compose.test.yaml up --abort-on-container-exit --exit-code-from tests
+      - run: docker compose -p meridian-lab up --build -d --wait
+      - run: |
+          npm ci
+          npm audit --omit=dev --audit-level=high
+          npx playwright install --with-deps chromium --only-shell
+        working-directory: web
+      - run: node web/browser.mjs
+      - run: node tests/api.mjs
+      - run: node tests/restart.mjs
+      - if: always()
+        run: |
+          docker compose -p meridian-lab down
+          docker compose -f compose.test.yaml down

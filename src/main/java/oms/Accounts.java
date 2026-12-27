@@ -63,10 +63,12 @@ class Accounts {
   @Transactional
   public Object login(@Valid @RequestBody Login l) {
     var users = db.rows(
-      "select id,password,role,name from accounts where email=? and active",
+      "select id,password,role,name from accounts where email=? and active for share",
       l.email.toLowerCase(Locale.ROOT)
     );
     if (
+      l.password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length >
+        72 ||
       !encoder.matches(
         l.password,
         users.isEmpty() ? dummy : (String) users.getFirst().get("password")

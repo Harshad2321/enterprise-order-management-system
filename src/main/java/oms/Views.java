@@ -42,21 +42,21 @@ class Views {
     o.put(
       "shipments",
       db.rows(
-        "select s.*,a.sku,a.warehouse from shipments s join allocations a on a.id=s.allocation where oid=? order by s.id desc limit 200",
+        "select s.*,a.sku,a.warehouse from shipments s join allocations a on a.id=s.allocation where oid=? order by (s.status='DELIVERED'),s.id desc limit 200",
         id
       )
     );
     o.put(
       "returns",
       db.rows(
-        "select r.*,a.sku,r.qty*a.net amount from returns r join allocations a on a.id=r.allocation where oid=? order by r.id desc limit 200",
+        "select r.*,a.sku,r.qty*a.net amount from returns r join allocations a on a.id=r.allocation where oid=? order by (r.status in ('REJECTED','REFUNDED')),r.id desc limit 200",
         id
       )
     );
     o.put(
       "payments",
       db.rows(
-        "select j.id,j.kind,j.status,j.amount,j.created,i.outcome,j.attempts from outbox j left join inbox i on i.event=j.id where oid=? order by j.id desc limit 200",
+        "select j.id,j.kind,j.status,j.amount,j.created,i.outcome,j.attempts from outbox j left join inbox i on i.event=j.id where oid=? order by (j.status='DONE'),j.id limit 200",
         id
       )
     );
@@ -184,7 +184,10 @@ class Views {
     if (view == View.fulfillment) sql.append(
       " and status in ('PAID','PARTIAL')"
     );
-    if (!status.isEmpty()) {
+    if (view == View.returns && status.equals("OPEN")) sql.append(
+      " and status in ('REQUESTED','APPROVED')"
+    );
+    else if (!status.isEmpty()) {
       sql.append(" and status=?");
       args.add(status);
     }
@@ -205,7 +208,10 @@ class Views {
       default -> "id";
     };
     sql.append(
-      " order by " + sort + (ascending ? " asc" : " desc") + " limit ? offset ?"
+      " order by " +
+        sort.replace(",", ascending ? " asc," : " desc,") +
+        (ascending ? " asc" : " desc") +
+        " limit ? offset ?"
     );
     args.add(size + 1);
     args.add(page * size);
@@ -218,4 +224,3 @@ class Views {
     );
   }
 }
-

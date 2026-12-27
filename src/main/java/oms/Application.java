@@ -89,6 +89,25 @@ public class Application {
             String cid = UUID.randomUUID().toString();
             try (var ctx = MDC.putCloseable("correlation", cid)) {
               s.setHeader("X-Correlation-ID", cid);
+              if (
+                Set.of("/api/login", "/api/register").contains(
+                  r.getServletPath()
+                )
+              ) {
+                long attempts = db.id(
+                  """
+                  insert into auth_window values (?,date_trunc('minute',now()),1)
+                  on conflict(source) do update set bucket=excluded.bucket,
+                  calls=case when auth_window.bucket=excluded.bucket then auth_window.calls+1 else 1 end
+                  returning calls
+                  """,
+                  hash(r.getRemoteAddr())
+                );
+                if (attempts > 30) {
+                  error(s, 429, "Too many attempts. Retry next minute");
+                  return;
+                }
+              }
               String auth = r.getHeader("Authorization");
               if (auth != null && auth.startsWith("Bearer ")) {
                 String digest = hash(auth.substring(7));

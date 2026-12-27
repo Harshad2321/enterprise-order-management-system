@@ -32,6 +32,7 @@ class Orders {
 
   long place(User user, Basket b) {
     user.owner(b.customer);
+    allow(user.staff() || b.channel.equals("WEB"));
     check(
       db.id(
         "select count(*) from accounts where id=? and active",
@@ -58,7 +59,24 @@ class Orders {
       tax
     );
     for (var p : picks) {
-      inventory.move(user.id(), id, p.sku(), p.warehouse(), 0, p.qty(), "HOLD");
+      if (p.held()) inventory.recordMovement(
+        user.id(),
+        id,
+        p.sku(),
+        p.warehouse(),
+        0,
+        p.qty(),
+        "HOLD"
+      );
+      else inventory.move(
+        user.id(),
+        id,
+        p.sku(),
+        p.warehouse(),
+        0,
+        p.qty(),
+        "HOLD"
+      );
       db.run(
         "insert into allocations(oid,sku,warehouse,title,price,net,qty) values(?,?,?,?,?,?,?)",
         id,

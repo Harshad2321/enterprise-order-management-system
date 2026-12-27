@@ -64,7 +64,7 @@ const title = (s: string) => labels[s] || pretty(s);
 const filters: Row = {
   orders:
     "RESERVED PENDING PAID PARTIAL SHIPPED DELIVERED DECLINED REFUNDING REFUNDED CANCELLED EXPIRED",
-  returns: "REQUESTED APPROVED REJECTED RECEIVED REFUNDED",
+  returns: "OPEN REQUESTED APPROVED REJECTED RECEIVED REFUNDED",
   shipments: "TRANSIT EXCEPTION DELIVERED",
   payments: "READY WAITING DEAD DONE",
   stock: "LOW HEALTHY",
@@ -169,11 +169,11 @@ function App() {
     bump((v) => v + 1);
     fail("");
   }
-  function go(v: string) {
+  function go(v: string, preset = "") {
     setView(v);
     open(undefined);
     search("");
-    filter("");
+    filter(preset);
     jump(0);
     sort(false);
     set(undefined);

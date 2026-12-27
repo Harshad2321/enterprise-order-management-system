@@ -16,6 +16,10 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api")
 class Commands {
 
+  private static final com.fasterxml.jackson.databind.ObjectMapper canonical =
+    new com.fasterxml.jackson.databind.ObjectMapper().enable(
+      com.fasterxml.jackson.databind.SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS
+    );
   final Db db;
   final Orders orders;
 
@@ -29,7 +33,16 @@ class Commands {
       key.matches("[A-Za-z0-9_-]{8,100}"),
       "Use an 8-100 character idempotency key"
     );
-    String fp = hash(payload.toString());
+    String fp;
+    try {
+      fp = hash(
+        payload.getClass().getName() +
+          ":" +
+          canonical.writeValueAsString(payload)
+      );
+    } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+      throw new IllegalArgumentException("Cannot serialize command", e);
+    }
     if (
       db.run(
         "insert into commands(actor,token,fingerprint) values(?,?,?) on conflict do nothing",

@@ -36,6 +36,18 @@ class Inventory {
       ) == 1,
       "Insufficient available stock"
     );
+    recordMovement(actor, oid, sku, wh, units, reserved, reason);
+  }
+
+  void recordMovement(
+    Long actor,
+    Long oid,
+    String sku,
+    String wh,
+    int units,
+    int reserved,
+    String reason
+  ) {
     db.run(
       "insert into movements(actor,oid,sku,warehouse,units,reserved,reason) values(?,?,?,?,?,?,?)",
       actor,
@@ -76,7 +88,14 @@ class Inventory {
     }
   }
 
-  record Pick(String sku, String warehouse, String title, Unit unit, int qty) {}
+  record Pick(
+    String sku,
+    String warehouse,
+    String title,
+    Unit unit,
+    int qty,
+    boolean held
+  ) {}
 
   List<Pick> plan(Map<String, Integer> basket) {
     List<Pick> picks = new ArrayList<>();
@@ -88,6 +107,33 @@ class Inventory {
         sku
       );
       Unit unit = Unit.quote(num(p, "price"), remaining);
+      // Fast path: a single site can cover the entire request. PostgreSQL
+      // rechecks availability after any concurrent updater commits.
+      var held = db.rows(
+        """
+        update stock set reserved=reserved+? where sku=? and available>=?
+        and warehouse=(select warehouse from stock where sku=? and available>0 order by warehouse limit 1)
+        returning warehouse
+        """,
+        remaining,
+        sku,
+        remaining,
+        sku
+      );
+      if (!held.isEmpty()) {
+        picks.add(
+          new Pick(
+            sku,
+            (String) held.getFirst().get("warehouse"),
+            (String) p.get("name"),
+            unit,
+            remaining,
+            true
+          )
+        );
+        continue;
+      }
+      // Replan a split or contested request under ordered locks.
       for (var s : db.rows(
         "select warehouse,available from stock where sku=? and available>0 order by warehouse for update",
         sku
@@ -99,7 +145,8 @@ class Inventory {
             (String) s.get("warehouse"),
             (String) p.get("name"),
             unit,
-            qty
+            qty,
+            false
           )
         );
         remaining -= qty;

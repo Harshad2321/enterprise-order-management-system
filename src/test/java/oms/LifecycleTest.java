@@ -106,6 +106,95 @@ class LifecycleTest {
   }
 
   @Test
+  void atomicFastPathRollsBackOnFailedSplit() {
+    String key = key();
+    assertThrows(ResponseStatusException.class, () ->
+      api.place(
+        admin,
+        key,
+        new Basket(1, "Pune", "WEB", Map.of(sku, 2, "ZZ-UNKNOWN", 3))
+      )
+    );
+    assertEquals(0, count("reserved"));
+    assertEquals(0, db.id("select count(*) from commands where token=?", key));
+    assertEquals(
+      0,
+      db.id("select count(*) from movements where sku=? and reason='HOLD'", sku)
+    );
+  }
+
+  @Test
+  void competingCheckoutsAndExpiry() throws Exception {
+    long id = place(4, key());
+    AtomicInteger started = new AtomicInteger();
+    parallel(12, () -> {
+      if (started.getAndIncrement() % 2 == 0) queue.tx.executeWithoutResult(t ->
+        orders.expire()
+      );
+      else try {
+        act(id, Action.PAY, null, null, "SUCCESS");
+      } catch (ResponseStatusException expected) {
+        assertEquals(409, expected.getStatusCode().value());
+      }
+    });
+    assertEquals(1, db.id("select count(*) from outbox where oid=?", id));
+    parallel(8, () -> queue.dispatch());
+    db.run(
+      "update orders set expires=now()-interval '10 seconds' where id=?",
+      id
+    );
+    queue.tx.executeWithoutResult(t -> orders.expire());
+    status(id, "PAID");
+    assertEquals(4, count("reserved"));
+    assertEquals(
+      1,
+      db.id("select count(*) from audit where oid=? and action='PAID'", id)
+    );
+  }
+
+  @Test
+  void returnsSerializeAndRejectFreesEligibility() throws Exception {
+    long id = place(2, key());
+    pay(id, "SUCCESS");
+    long line = db.id("select id from allocations where oid=?", id);
+    act(id, Action.SHIP, line, 2, null);
+    act(
+      id,
+      Action.DELIVER,
+      db.id("select id from shipments where allocation=?", line),
+      null,
+      null
+    );
+    parallel(8, () -> {
+      try {
+        act(id, Action.REQUEST, line, 2, null);
+      } catch (ResponseStatusException e) {
+        assertEquals(409, e.getStatusCode().value());
+      }
+    });
+    long rid = db.id("select id from returns where allocation=?", line);
+    act(id, Action.REJECT, rid, null, null);
+    act(id, Action.REQUEST, line, 2, null);
+    rid = db.id(
+      "select id from returns where allocation=? and status='REQUESTED'",
+      line
+    );
+    act(id, Action.APPROVE, rid, null, null);
+    api.action(
+      admin,
+      key(),
+      id,
+      new Change(Action.RECEIVE, rid, null, null, "TIMEOUT", "SCRAP")
+    );
+    drain();
+    db.run("update outbox set due=now() where rid=?", rid);
+    drain();
+    status(id, "REFUNDED");
+    assertEquals(8, count("units"));
+    assertEquals(2910, db.id("select refunded from orders where id=?", id));
+  }
+
+  @Test
   void roundPerUnit() {
     assertEquals(1398, Inventory.Unit.quote(1314, 10).net());
     assertEquals(1455, Inventory.Unit.quote(1299, 1).net());

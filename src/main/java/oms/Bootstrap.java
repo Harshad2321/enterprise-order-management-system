@@ -36,7 +36,8 @@ class Bootstrap implements ApplicationRunner {
     db.rows("select pg_advisory_xact_lock(42017)");
     if (db.id("select count(*) from accounts") > 0) return;
     check(
-      password.length() >= 12 && password.length() <= 72,
+      password.length() >= 12 &&
+        password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= 72,
       "Set ADMIN_PASSWORD (12-72 characters)"
     );
     long admin = db.id(
@@ -92,8 +93,10 @@ class Bootstrap implements ApplicationRunner {
             sku,
             site.substring(0, 3),
             site.startsWith("BLR")
-              ? 22 + rng.nextInt(20)
-              : 60 + rng.nextInt(150),
+              ? 5 + rng.nextInt(17)
+              : site.startsWith("DEL")
+                ? 8 + rng.nextInt(22)
+                : 56 + rng.nextInt(40),
             "Opening count"
           )
         );
@@ -119,6 +122,7 @@ class Bootstrap implements ApplicationRunner {
         )
       );
     }
+    db.run("update movements set at=at-interval '14 days' where oid is null");
     for (int i = 0; i < 96; i++) {
       long oid = orders.place(
         u,
@@ -206,7 +210,11 @@ class Bootstrap implements ApplicationRunner {
           }
         }
       }
-      int days = i >= 90 ? 0 : 1 + ((89 - i) * 13) / 90;
+      // Synthetic history with varying daily volumes. Keep current reservations fresh.
+      int[] daily = { 4, 7, 3, 9, 6, 4, 8, 11, 5, 6, 10, 4, 13, 6 };
+      int days = 13,
+        index = i;
+      while (days > 0 && index >= daily[13 - days]) index -= daily[13 - days--];
       db.run(
         "update orders set created=created-?*interval '1 day',expires=expires-?*interval '1 day',delivered=delivered-?*interval '1 day' where id=?",
         days,

@@ -164,6 +164,9 @@ class Worker {
 
   @Scheduled(fixedDelay = 3600000)
   void purge() {
+    payments.db.run(
+      "delete from auth_window where bucket<now()-interval '1 hour'"
+    );
     payments.db.run("delete from sessions where expires<=now()");
   }
 }

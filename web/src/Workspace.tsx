@@ -114,7 +114,7 @@ export function Overview({
   open,
   version,
 }: {
-  go: (s: string) => void;
+  go: (s: string, status?: string) => void;
   open: (id: number) => void;
   version: number;
 }) {
@@ -213,8 +213,12 @@ export function Overview({
         <Table view="orders" rows={rows} open={(r) => open(r.id)} />
       </section>
       <div className="inline">
-        <button onClick={() => go("stock")}>{t.low} low stock positions</button>
-        <button onClick={() => go("returns")}>{t.pending} open returns</button>
+        <button onClick={() => go("stock", "LOW")}>
+          {t.low} low stock positions
+        </button>
+        <button onClick={() => go("returns", "OPEN")}>
+          {t.pending} open returns
+        </button>
       </div>
     </>
   );

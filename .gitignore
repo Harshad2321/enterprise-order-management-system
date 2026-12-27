@@ -1,0 +1,10 @@
+.env
+target/
+node_modules/
+dist/
+*.log
+.idea/
+.vscode/
+*.class
+*.tmp
+test-results/

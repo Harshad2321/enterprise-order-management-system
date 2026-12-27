@@ -6,3 +6,6 @@
 - Verified TypeScript build, browser checkout through partial refund on Edge, JSON endpoints and restart after simulated provider timeout. Captured synthetic-data screenshots.
 - Compared row locks, conditional and version-based updates. Added one-site atomic fast path. Expanded suite to 10 passing tests, including rollback and concurrent returns. At 12 clients measured reservation p95 of 95.98 ms initially and 62.47 ms on second run. Median worsened. See verification notes.
 - Separated database runtime grants from Flyway, added queue gauges, authentication rate limiting and pull-request verification. Final clean-build checks and handoff pending.
+- Final integration run passed 10/10 with migrations V1–V3 in 4.007 s. Fresh clone succeeded after replacing the host init bind mount with a database image. On port 8190 startup, Playwright on Edge, metrics, HTTP contract and role tests passed. Primary Compose deployment on port 8187 returned 96 orders and two exceptions.
+- Completed README, architecture decisions, diagrams, operations runbook, API guide, interview walkthrough, résumé bullets and reproducible measurements. See docs/verification.md for limitations and observed failures.
+- Remaining external gate: verify private GitHub remote and branch. Hosted workflow, production capacity, real integrations, HA and restore drills are unverified.

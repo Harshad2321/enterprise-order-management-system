@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
 import {
   ArrowUpRight,
-  ShoppingBag,
-  IndianRupee,
-  PackageCheck,
-  TriangleAlert,
-  ChevronRight,
   ArrowRight,
-  Warehouse,
+  ChevronRight,
+  TriangleAlert,
+  PackageMinus,
+  Undo2,
 } from "lucide-react";
+import { Freight } from "./Freight";
 import { type Row, api, date, money } from "./api";
 export const columns: Record<string, string> = {
   orders: "id name channel status total created",
@@ -40,6 +39,20 @@ function cell(row: Row, k: string) {
   if (v == null) return "—";
   if (["amount", "price", "total", "net"].includes(k)) return money(v);
   if (["created", "at"].includes(k)) return date(v);
+  if (k === "warehouse" || k === "code")
+    return <span className="sitecode">{v}</span>;
+  if (k === "available" && row.units != null)
+    return (
+      <span className="balance">
+        {v}
+        <meter
+          aria-label="Available stock"
+          min={0}
+          max={row.units || 1}
+          value={v}
+        />
+      </span>
+    );
   if (k === "status") return <Badge value={v} />;
   if (k === "active") return v ? "Yes" : "No";
   if (["id", "oid"].includes(k)) return <strong>#{v}</strong>;
@@ -76,7 +89,9 @@ export function Table({
         <thead>
           <tr>
             {keys.map((k) => (
-              <th key={k}>{names[k] || pretty(k)}</th>
+              <th key={k} data-field={k}>
+                {names[k] || pretty(k)}
+              </th>
             ))}
             {(open || actions) && <th aria-label="Actions" />}
           </tr>
@@ -89,7 +104,9 @@ export function Table({
               className={open ? "link" : ""}
             >
               {keys.map((k) => (
-                <td key={k}>{cell(r, k)}</td>
+                <td key={k} data-field={k} data-label={names[k] || pretty(k)}>
+                  {cell(r, k)}
+                </td>
               ))}
               {open ? (
                 <td>
@@ -132,35 +149,110 @@ export function Overview({
   if (!data) return <p>Loading operations…</p>;
   const { totals: t, trend, sites, rows } = data;
   const max = Math.max(1, ...trend.map((x: Row) => x.volume));
+  const queue = [
+    {
+      title: "Exceptions",
+      count: t.exceptions + t.stalled,
+      icon: TriangleAlert,
+      view: "exceptions",
+    },
+    {
+      title: "Low stock",
+      count: t.low,
+      icon: PackageMinus,
+      view: "stock",
+      status: "LOW",
+    },
+    {
+      title: "Open returns",
+      count: t.pending,
+      icon: Undo2,
+      view: "returns",
+      status: "OPEN",
+    },
+  ];
   return (
-    <>
-      <section className="metrics panel">
-        {[
-          ["Total orders", t.orders, ShoppingBag, "orders"],
-          ["Net captured", money(t.revenue), IndianRupee, "payments"],
-          ["Awaiting dispatch", t.ready, PackageCheck, "fulfillment"],
-          [
-            "Open exceptions",
-            t.exceptions + t.stalled,
-            TriangleAlert,
-            "exceptions",
-          ],
-        ].map(([title, value, Icon, target]) => (
-          <button key={title} onClick={() => go(target)}>
-            <span>
-              <Icon size={17} />
-              {title}
-              <ArrowUpRight size={15} />
-            </span>
-            <b>{value}</b>
+    <div className="board">
+      <section className="dispatch">
+        <Freight />
+        <div className="dispatchCopy">
+          <small>
+            <span className="stamp" /> Fulfillment
+          </small>
+          <b>{t.ready}</b>
+          <h2>Awaiting dispatch</h2>
+          <button onClick={() => go("fulfillment")}>
+            Open queue <ArrowRight size={16} />
+          </button>
+        </div>
+      </section>
+      <section className="queues">
+        <h2>Needs attention</h2>
+        {queue.map(({ title, count, icon: Icon, view, status }) => (
+          <button key={view} onClick={() => go(view, status)}>
+            <Icon size={19} />
+            {title}
+            <b>{count}</b>
+            <ArrowUpRight size={16} />
           </button>
         ))}
       </section>
-      <div className="split">
-        <section className="panel chart">
+      <section className="register">
+        <div className="row sectiontitle">
+          <h2>Latest orders</h2>
+          <button className="text" onClick={() => go("orders")}>
+            View all <ArrowRight size={16} />
+          </button>
+        </div>
+        <Table view="orders" rows={rows} open={(r) => open(r.id)} />
+        <div className="ledger">
+          <button onClick={() => go("orders")}>
+            Total orders <b>{t.orders}</b>
+          </button>
+          <button onClick={() => go("payments")}>
+            Net captured <b>{money(t.revenue)}</b>
+          </button>
+        </div>
+      </section>
+      <div className="rail">
+        <section className="sites">
+          <div className="row sectiontitle">
+            <h2>Warehouses</h2>
+            <button
+              className="icon"
+              aria-label="View warehouses"
+              onClick={() => go("warehouses")}
+            >
+              <ArrowUpRight size={18} />
+            </button>
+          </div>
           <div className="row">
+            <small>Location</small>
+            <small>Reserved / on hand</small>
+          </div>
+          {sites.map((s: Row) => (
+            <div key={s.code} className="site">
+              <div className="row">
+                <span>
+                  <span className="sitecode">{s.code}</span> {s.name}
+                </span>
+                <b>
+                  {s.reserved} / {s.units}
+                </b>
+              </div>
+              <progress
+                aria-label={s.name + " reserved"}
+                max={s.units || 1}
+                value={s.reserved}
+              />
+            </div>
+          ))}
+          {!sites.length && <p>No warehouses</p>}
+        </section>
+        <section className="chart">
+          <div className="row sectiontitle">
             <h2>Order volume</h2>
-            <small>Last 14 days · UTC</small>
+            <small>14 days · UTC</small>
           </div>
           <div className="bars">
             {trend.map((d: Row, i: number) => (
@@ -172,54 +264,7 @@ export function Overview({
             ))}
           </div>
         </section>
-        <section className="panel sites">
-          <div className="row">
-            <h2>Warehouse load</h2>
-            <button
-              className="icon"
-              aria-label="View warehouses"
-              onClick={() => go("warehouses")}
-            >
-              <ArrowRight size={18} />
-            </button>
-          </div>
-          <small>Reserved / on hand · units</small>
-          {sites.length ? (
-            sites.map((s: Row) => (
-              <div key={s.code}>
-                <div className="row">
-                  <span>
-                    <Warehouse size={14} /> {s.name}
-                  </span>
-                  <small>
-                    {s.reserved} / {s.units}
-                  </small>
-                </div>
-                <progress max={s.units || 1} value={s.reserved} />
-              </div>
-            ))
-          ) : (
-            <p>No warehouses</p>
-          )}
-        </section>
       </div>
-      <section className="panel">
-        <div className="row pad">
-          <h2>Recent orders</h2>
-          <button className="text" onClick={() => go("orders")}>
-            All orders <ArrowRight size={15} />
-          </button>
-        </div>
-        <Table view="orders" rows={rows} open={(r) => open(r.id)} />
-      </section>
-      <div className="inline">
-        <button onClick={() => go("stock", "LOW")}>
-          {t.low} low stock positions
-        </button>
-        <button onClick={() => go("returns", "OPEN")}>
-          {t.pending} open returns
-        </button>
-      </div>
-    </>
+    </div>
   );
 }

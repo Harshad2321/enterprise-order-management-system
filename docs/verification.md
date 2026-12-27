@@ -51,7 +51,7 @@ docker compose -p meridian-lab down
 Remove-Item Env:PORT
 ```
 
-For Linux use the [CI commands](../.github/workflows/verify.yml) with Chromium installed and BROWSER_CHANNEL unset. Set SCREENSHOTS=1 only to replace the three documentation images. Node 22+ can read the ignored .env with the commands above. PORT from the process overrides the file. Tests create synthetic records. The SQL comparison truncates only its dedicated bench_slot table inside the lab.
+For Linux use the [CI commands](../.github/workflows/verify.yml) with Chromium installed and BROWSER_CHANNEL unset. Set SCREENSHOTS=1 only to replace the five documentation images. Node 22+ can read the ignored .env with the commands above. PORT from the process overrides the file. Tests create synthetic records. The SQL comparison truncates only its dedicated bench_slot table inside the lab.
 
 ## Local load experiment
 

@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { useState, useEffect } from "react";
 import {
-  Layers3,
+  ChevronDown,
   LayoutGrid,
   ShoppingBag,
   PackageCheck,
@@ -31,6 +31,7 @@ import { api, authenticate, type Row } from "./api";
 import { Overview, Table, pretty } from "./Workspace";
 import { editor, Form, type FormSpec } from "./Forms";
 import { Detail } from "./Detail";
+import { Mark, Freight } from "./Freight";
 import "./style.css";
 
 const links: Row = {
@@ -75,7 +76,7 @@ const filters: Row = {
 function Brand() {
   return (
     <div className="brand">
-      <Layers3 size={26} /> Meridian
+      <Mark /> Meridian
     </div>
   );
 }
@@ -85,11 +86,25 @@ function Login({ enter }: { enter: (u: Row) => void }) {
     [busy, wait] = useState(false);
   return (
     <main className="login">
+      <div className="poster">
+        <Brand />
+        <div>
+          <small>ORDER MANAGEMENT SYSTEM</small>
+          <h1>
+            From shelf
+            <br />
+            to shipment<span>.</span>
+          </h1>
+        </div>
+        <Freight />
+        <div className="ticket">
+          <i />
+          MERIDIAN &nbsp; / &nbsp; OPERATIONS
+        </div>
+      </div>
       <section>
         <Brand />
-        <h1>
-          {signup ? "Customer registration" : "Sign in to your workspace"}
-        </h1>
+        <h1>{signup ? "Customer registration" : "Sign in"}</h1>
         <form
           onSubmit={async (e) => {
             e.preventDefault();
@@ -164,7 +179,18 @@ function App() {
     [error, fail] = useState(""),
     [form, edit] = useState<FormSpec>(),
     [mobile, toggle] = useState(false),
+    [more, expand] = useState(false),
     [customer, scope] = useState<Row>();
+  useEffect(() => {
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        toggle(false);
+        expand(false);
+      }
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, []);
   function refresh() {
     bump((v) => v + 1);
     fail("");
@@ -179,6 +205,7 @@ function App() {
     set(undefined);
     scope(undefined);
     toggle(false);
+    expand(false);
     refresh();
     window.scrollTo(0, 0);
   }
@@ -262,82 +289,101 @@ function App() {
     "payments",
     "exceptions",
   ].includes(view);
+  const main = staff
+    ? ["overview", "orders", "stock", "fulfillment", "shipments", "returns"]
+    : ["orders", "products", "addresses"];
+  const other = Object.keys(links).filter(
+    (v) => !main.includes(v) && v !== "addresses" && (admin || v !== "audit"),
+  );
+  function tab(v: string) {
+    const Icon = links[v];
+    return (
+      <button
+        key={v}
+        aria-current={view === v ? "page" : undefined}
+        onClick={() => go(v)}
+      >
+        <Icon size={16} />
+        {title(v)}
+      </button>
+    );
+  }
   return (
     <div className="app">
-      <aside className={mobile ? "shown" : ""}>
+      <header>
+        <button
+          aria-label="Menu"
+          className="hamburger icon"
+          onClick={() => toggle(!mobile)}
+          aria-expanded={mobile}
+        >
+          <Menu size={22} />
+        </button>
         <Brand />
-        <nav>
-          {Object.entries(links).map(([v, Icon]) => {
-            if (
-              (!staff && !["orders", "products", "addresses"].includes(v)) ||
-              (!admin && v === "audit") ||
-              (staff && v === "addresses")
-            )
-              return null;
-            const group: Row = {
-              overview: "Operations",
-              products: "Supply",
-              exceptions: "Control",
-            };
-            return (
-              <div key={v}>
-                {group[v] && <h4>{group[v]}</h4>}
-                <button
-                  className={view === v ? "selected" : ""}
-                  onClick={() => go(v)}
-                >
-                  <Icon size={17} />
-                  {title(v)}
-                </button>
-              </div>
-            );
-          })}
-        </nav>
-        <div className="profile">
-          <div className="avatar">{user.name.slice(0, 2).toUpperCase()}</div>
-          <div>
-            {user.name}
-            <small>{pretty(user.role)}</small>
+        <nav className={mobile ? "shown" : ""}>
+          {main.map(tab)}
+          {staff && (
+            <div className="more">
+              <button
+                aria-expanded={more}
+                className={other.includes(view) ? "selected" : ""}
+                onClick={() => expand(!more)}
+              >
+                More <ChevronDown size={14} />
+              </button>
+              {(more || mobile) && (
+                <div className="dropdown">{other.map(tab)}</div>
+              )}
+            </div>
+          )}
+          <div className="profile">
+            <div
+              className="avatar"
+              title={user.name + " · " + pretty(user.role)}
+            >
+              {user.name.slice(0, 2).toUpperCase()}
+            </div>
+            <span>{user.name}</span>
+            <button
+              aria-label="Log out"
+              title="Log out"
+              className="icon"
+              onClick={async () => {
+                try {
+                  await api("logout", {});
+                } finally {
+                  authenticate("");
+                  enter(null);
+                }
+              }}
+            >
+              <LogOut size={17} />
+            </button>
           </div>
-          <button
-            aria-label="Log out"
-            className="icon"
-            onClick={async () => {
-              try {
-                await api("logout", {});
-              } finally {
-                authenticate("");
-                enter(null);
-              }
-            }}
-          >
-            <LogOut size={16} />
-          </button>
-        </div>
-      </aside>
-      {mobile && (
+        </nav>
+        <button
+          className="icon reload"
+          aria-label="Refresh"
+          title="Refresh"
+          onClick={() => {
+            refresh();
+            expand(false);
+          }}
+        >
+          <RefreshCw size={17} />
+        </button>
+      </header>
+      {(mobile || more) && (
         <button
           className="cover"
           aria-label="Close menu"
-          onClick={() => toggle(false)}
+          onClick={() => {
+            toggle(false);
+            expand(false);
+          }}
         />
       )}
       <main className="work">
-        <header>
-          <button
-            aria-label="Menu"
-            className="hamburger icon"
-            onClick={() => toggle(true)}
-          >
-            <Menu size={20} />
-          </button>
-          Workspace <ChevronRight size={14} /> <strong>{title(view)}</strong>
-          <span className="fill" />
-          <span className="simulation">Simulated payments</span>
-          <button className="icon" aria-label="Refresh" onClick={refresh}>
-            <RefreshCw size={16} />
-          </button>
-        </header>
         <article>
           <div className="row heading">
             {id ? (
@@ -348,9 +394,20 @@ function App() {
                 <h1>Order #{id}</h1>
               </div>
             ) : (
-              <h1>
-                {view === "overview" ? "Operations overview" : title(view)}
-              </h1>
+              <div>
+                <div className="eyebrow">
+                  <span className="stamp" />{" "}
+                  {view === "overview"
+                    ? new Date().toLocaleDateString("en-GB", {
+                        weekday: "long",
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                      })
+                    : "Meridian / " + (staff ? "Operations" : "My account")}
+                </div>
+                <h1>{view === "overview" ? "Dispatch board" : title(view)}</h1>
+              </div>
             )}
             {!id && add[view] && (
               <button
@@ -496,6 +553,10 @@ function App() {
               )}
             </section>
           )}
+          <div className="endnote">
+            Meridian &nbsp; / &nbsp; Order management{" "}
+            <span>Simulated payments</span>
+          </div>
         </article>
       </main>
       {form && <Form spec={form} close={() => edit(undefined)} />}

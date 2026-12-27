@@ -10,3 +10,7 @@
 - Completed README, architecture decisions, diagrams, operations runbook, API guide, interview walkthrough, résumé bullets and reproducible measurements. See docs/verification.md for limitations and observed failures.
 - Created the private Harshad2321/enterprise-order-management-system repository and verified origin/main matched local commit a6ae29b after the first push. Hosted workflow, production capacity, real integrations, HA and restore drills are unverified.
 
+
+## Dispatch board redesign
+- Replaced sidebar and KPI tiles with a horizontal navigation bar, actionable dispatch and exception queues, an original illustrated truck, inventory meters and a vertical order timeline. Kept existing API contracts and transaction rules.
+- Rebuilt Compose and verified healthy app and database. Playwright passed on a fresh isolated demo, including queue navigation, order creation, split shipment, carrier recovery, partial refund and mobile logout. Overview width checks passed at 390, 768, 1024 and 1280 pixels. Updated all five screenshots.

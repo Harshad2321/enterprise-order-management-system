@@ -23,11 +23,28 @@ const capture = async (name) => {
 };
 try {
   await p.goto("http://127.0.0.1:" + process.env.PORT);
+  await capture("login");
   await input("email", "admin@meridian.example");
   await input("password", process.env.ADMIN_PASSWORD);
   await click("Sign in");
   await p.locator(".bars").waitFor();
   await capture("overview");
+  for (const width of [390, 768, 1024, 1280]) {
+    await p.setViewportSize({ width, height: 844 });
+    assert(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    if (width === 390) await capture("mobile");
+  }
+  await p.setViewportSize({ width: 1440, height: 1000 });
+  await click("More");
+  await click("Exceptions");
+  await p.getByRole("heading", { name: "Exceptions" }).waitFor();
+  await click("Overview");
+  await click("Open queue");
+  await p.getByRole("heading", { name: "Fulfillment" }).waitFor();
   await click("Inventory");
   await p.locator("tbody").waitFor();
   await capture("inventory");

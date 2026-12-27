@@ -4,7 +4,11 @@
 
 The central question is what happens when two buyers want the last unit, a payment succeeds but the response disappears, or a warehouse ships only part of an order. Meridian keeps the order, stock ledger and workflow evidence together and makes stalled work visible to an operator.
 
-![Meridian operations overview with 14-day volume, warehouse load and recent orders](docs/overview.png)
+![Meridian dispatch board showing the fulfillment queue, warehouse load and recent orders](docs/overview.png)
+
+The dispatch board opens directly into fulfillment, exceptions, low stock or open returns. Use **More** for the catalog, payments, reconciliation and administration. On small screens, open the menu to reach every workspace.
+
+[Sign-in screen](docs/login.png) · [Mobile dispatch board](docs/mobile.png)
 
 ## Launch locally
 

@@ -28,8 +28,8 @@ class Orders{
  db.run("update orders set status=?,delivered=case when ?='DELIVERED' then now() else delivered end where id=?",status,status,id);
  db.log(actor,id,status);
  }
- void enqueue(long id,Long rid,long amount,String scenario){
- db.run("insert into outbox(oid,rid,amount,kind,scenario,correlation) values(?,?,?,?,?,?)",id,rid,amount,rid==null?"CHARGE":"REFUND",scenario,trace());
+ void enqueue(String kind,long id,Long rid,long amount,String scenario){
+ db.run("insert into outbox(oid,rid,amount,kind,scenario,correlation) values(?,?,?,?,?,?)",id,rid,amount,kind,scenario,trace());
  }
  static void require(Map<String,Object> row,String... states){check(Arrays.asList(states).contains(row.get("status")),"Invalid transition from "+row.get("status"));}
  void expire(){
@@ -53,12 +53,12 @@ class Orders{
  inventory.release(actor,id,"CANCEL");
  if(o.get("status").equals("PAID")){
  check(Set.of("SUCCESS","TIMEOUT","FAIL").contains(mode),"Invalid refund simulation");
- enqueue(id,null,num(o,"total"),mode);state(actor,id,"REFUNDING");
+ enqueue("REFUND",id,null,num(o,"total"),mode);state(actor,id,"REFUNDING");
  }else state(actor,id,"CANCELLED");}
  case PAY -> {
  require(o,"RESERVED");
  check(db.id("select count(*) from orders where id=? and expires>clock_timestamp()",id)==1,"Hold expired");
- enqueue(id,null,num(o,"total"),mode);state(actor,id,"PENDING");}
+ enqueue("CHARGE",id,null,num(o,"total"),mode);state(actor,id,"PENDING");}
  case SHIP,REQUEST -> {
  check(c.qty!=null,"Quantity required");
  var a=db.one("select * from allocations where id=? and oid=?",c.ref,id);
@@ -98,7 +98,7 @@ class Orders{
  if(c.action==Action.RECEIVE){
  check(c.disposition!=null&&Set.of("SUCCESS","FAIL","TIMEOUT").contains(mode),"Select disposition and refund outcome");
  if(c.disposition.equals("RESTOCK"))inventory.move(actor,id,(String)r.get("sku"),(String)r.get("warehouse"),qty,0,"RESTOCK");
- enqueue(id,c.ref,qty*num(r,"net"),mode);
+ enqueue("REFUND",id,c.ref,qty*num(r,"net"),mode);
  }
  String next=switch(c.action){case RECEIVE->"RECEIVED";case APPROVE->"APPROVED";default->"REJECTED";};
  db.run("update returns set status=?,disposition=? where id=?",next,c.action==Action.RECEIVE?c.disposition:null,c.ref);
@@ -112,3 +112,4 @@ class Orders{
  }
  }
 }
+
